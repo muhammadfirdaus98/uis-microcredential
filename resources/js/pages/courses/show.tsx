@@ -8,6 +8,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { formatDate, formatFee, formatWeeks } from '@/lib/format';
 import { home } from '@/routes';
 import { enrol, payment } from '@/routes/courses';
+import { index as certificates } from '@/routes/certificates';
 import { index as learn } from '@/routes/learn';
 import type { CourseDetails, EnrolmentSummary, Topic } from '@/types';
 
@@ -112,7 +113,16 @@ function EnrolBox({ course, enrolment }: Props) {
     }
 
     if (enrolment?.status === 'completed') {
-        return <p className="text-sm">You have completed this course.</p>;
+        return (
+            <div className="space-y-2">
+                <Button className="w-full" size="lg" asChild>
+                    <Link href={certificates()}>See your certificate</Link>
+                </Button>
+                <p className="text-sm text-muted-foreground">
+                    You have completed this course.
+                </p>
+            </div>
+        );
     }
 
     if (

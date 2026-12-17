@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\IssueCertificate;
+use App\Enums\EnrolmentStatus;
+use App\Enums\NameRequestStatus;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\Course;
+use App\Models\Enrolment;
 use App\Models\TopicBadge;
+use App\Support\CertificateName;
 use App\Support\CertificatePdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +30,17 @@ class CertificateController extends Controller
         $mine = fn (Builder $query): Builder => $query->where('user_id', $request->user()->id);
 
         return Inertia::render('certificates/index', [
+            'certificateName' => CertificateName::summary($request->user()),
+            'waiting' => $request->user()->enrolments()
+                ->where('status', EnrolmentStatus::Completed)
+                ->with('course', 'certificate')
+                ->get()
+                ->filter(fn (Enrolment $enrolment): bool => $enrolment->needsCertificate())
+                ->values()
+                ->map(fn (Enrolment $enrolment): array => [
+                    'id' => $enrolment->id,
+                    'courseTitle' => $enrolment->course->title,
+                ]),
             'certificates' => Certificate::query()
                 ->whereHas('enrolment', $mine)
                 ->latest('issued_at')
@@ -55,6 +71,22 @@ class CertificateController extends Controller
                     'earnedAt' => $badge->earned_at,
                 ]),
         ]);
+    }
+
+    /**
+     * The student says that the name is correct. Now the certificate is made.
+     */
+    public function store(Request $request, Enrolment $enrolment, IssueCertificate $issueCertificate): RedirectResponse
+    {
+        abort_unless($enrolment->user_id === $request->user()->id, 404);
+
+        if ($request->user()->nameRequests()->where('status', NameRequestStatus::Pending)->exists()) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('We are still checking your new name.')]);
+        } elseif ($issueCertificate($enrolment) !== null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Your certificate is ready.')]);
+        }
+
+        return to_route('certificates.index');
     }
 
     /**

@@ -1,6 +1,11 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
+import { useState } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import {
+    CertificateNameForm,
+    CertificateNameNotice,
+} from '@/components/certificate-name';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -8,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
-import type { Auth } from '@/types';
+import type { Auth, CertificateNameInfo } from '@/types';
 import { send } from '@/routes/verification';
 
 type PageProps = {
@@ -18,9 +23,11 @@ type PageProps = {
 export default function Profile({
     mustVerifyEmail,
     status,
+    certificateName,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    certificateName: CertificateNameInfo;
 }) {
     const { auth } = usePage<PageProps>().props;
 
@@ -123,8 +130,47 @@ export default function Profile({
                 </Form>
             </div>
 
+            {certificateName.current && (
+                <CertificateName name={certificateName} />
+            )}
+
             <DeleteUser />
         </>
+    );
+}
+
+function CertificateName({ name }: { name: CertificateNameInfo }) {
+    const [isEditing, setIsEditing] = useState(false);
+
+    return (
+        <section className="space-y-4">
+            <Heading
+                variant="small"
+                title="Name on certificates"
+                description={
+                    name.canEdit
+                        ? 'You can change this until you start a course'
+                        : 'Locked, because you already started a course. We check a correction first.'
+                }
+            />
+            <p className="font-medium">{name.current}</p>
+            <CertificateNameNotice name={name} />
+            {isEditing && !name.requested ? (
+                <CertificateNameForm
+                    name={name}
+                    onDone={() => setIsEditing(false)}
+                />
+            ) : (
+                !name.requested && (
+                    <Button
+                        variant="outline"
+                        onClick={() => setIsEditing(true)}
+                    >
+                        Correct the name
+                    </Button>
+                )
+            )}
+        </section>
     );
 }
 

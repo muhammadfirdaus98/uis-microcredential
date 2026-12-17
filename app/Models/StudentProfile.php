@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['age_confirmed_at', 'phone', 'address', 'city', 'postcode', 'state'])]
+/**
+ * @property string|null $certificate_name
+ * @property CarbonImmutable|null $age_confirmed_at
+ */
+#[Fillable(['certificate_name', 'age_confirmed_at', 'phone', 'address', 'city', 'postcode', 'state'])]
 class StudentProfile extends Model
 {
     /**

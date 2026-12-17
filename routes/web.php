@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\InvitationController;
 use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\CertificateNameController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrolmentController;
@@ -40,6 +41,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
 
     Route::get('certificates', [CertificateController::class, 'index'])->name('certificates.index');
+    Route::post('enrolments/{enrolment}/certificate', [CertificateController::class, 'store'])->name('certificates.store');
+    Route::put('certificate-name', [CertificateNameController::class, 'update'])->middleware('throttle:10,1')->name('certificate-name.update');
+    Route::delete('certificate-name', [CertificateNameController::class, 'destroy'])->name('certificate-name.destroy');
     Route::get('certificates/{certificate}', [CertificateController::class, 'show'])->middleware('throttle:30,1')->name('certificates.show');
     Route::get('courses/{course:slug}/certificate-preview', [CertificateController::class, 'previewCourse'])->name('courses.certificate-preview');
     Route::get('certificate-templates/{template}/preview', [CertificateController::class, 'previewTemplate'])->name('certificate-templates.preview');

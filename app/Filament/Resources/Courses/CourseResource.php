@@ -11,6 +11,7 @@ use App\Filament\Resources\Courses\RelationManagers\BadgesRelationManager;
 use App\Filament\Resources\Courses\RelationManagers\OutcomesRelationManager;
 use App\Filament\Resources\Courses\RelationManagers\SectionsRelationManager;
 use App\Filament\Resources\Courses\RelationManagers\StaffRelationManager;
+use App\Filament\Resources\Courses\RelationManagers\StudentsRelationManager;
 use App\Filament\Resources\Courses\Schemas\CourseForm;
 use App\Filament\Resources\Courses\Tables\CoursesTable;
 use App\Models\Course;
@@ -62,6 +63,7 @@ class CourseResource extends Resource
             OutcomesRelationManager::class,
             BadgesRelationManager::class,
             StaffRelationManager::class,
+            StudentsRelationManager::class,
         ];
     }
 

@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\EnrolStudent;
-use App\Enums\EnrolmentStatus;
+use App\Actions\SetCertificateName;
 use App\Http\Requests\EnrolRequest;
 use App\Models\Course;
 use App\Models\User;
+use App\Support\CertificateName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,6 +26,7 @@ class EnrolmentController extends Controller
 
         return Inertia::render('courses/enrol', [
             'course' => $course->toCard(),
+            'certificateName' => CertificateName::summary($request->user()),
             'needsAgeConfirmation' => ! $request->user()->hasConfirmedAge(),
         ]);
     }
@@ -32,7 +34,7 @@ class EnrolmentController extends Controller
     /**
      * Enrol the student. A free course opens, a paid course goes to the payment page.
      */
-    public function store(EnrolRequest $request, Course $course, EnrolStudent $enrolStudent): RedirectResponse
+    public function store(EnrolRequest $request, Course $course, EnrolStudent $enrolStudent, SetCertificateName $setName): RedirectResponse
     {
         $user = $request->user();
 
@@ -42,6 +44,10 @@ class EnrolmentController extends Controller
 
         if (! $user->hasConfirmedAge()) {
             $user->studentProfile()->updateOrCreate([], ['age_confirmed_at' => now()]);
+        }
+
+        if ($user->canEditCertificateName()) {
+            $setName($user, $request->validated('certificate_name'));
         }
 
         $enrolment = $enrolStudent($user, $course);
@@ -67,8 +73,15 @@ class EnrolmentController extends Controller
             return to_route('courses.payment', $course);
         }
 
-        return $course->canBeJoined() && $current?->status !== EnrolmentStatus::Completed
-            ? null
-            : to_route('courses.show', $course);
+        // Nobody pays again for a course they passed in the last minutes.
+        $current?->scoreOpenAttempts();
+
+        if ($user->hasCompleted($course)) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('You already completed this course.')]);
+
+            return to_route('certificates.index');
+        }
+
+        return $course->canBeJoined() ? null : to_route('courses.show', $course);
     }
 }

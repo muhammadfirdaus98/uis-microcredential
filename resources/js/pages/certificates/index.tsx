@@ -1,12 +1,19 @@
-import { Head, Link } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { Download } from 'lucide-react';
+import { useState } from 'react';
+import {
+    CertificateNameForm,
+    CertificateNameNotice,
+} from '@/components/certificate-name';
 import { CopyButton } from '@/components/copy-button';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { formatDate } from '@/lib/format';
 import { dashboard } from '@/routes';
-import { index, show } from '@/routes/certificates';
+import { index, show, store } from '@/routes/certificates';
+import type { CertificateNameInfo } from '@/types';
 
 type Certificate = {
     id: number;
@@ -18,6 +25,8 @@ type Certificate = {
     verifyUrl: string;
 };
 
+type WaitingCourse = { id: number; courseTitle: string };
+
 type TopicBadge = {
     id: number;
     title: string;
@@ -27,9 +36,13 @@ type TopicBadge = {
 };
 
 export default function Certificates({
+    certificateName,
+    waiting,
     certificates,
     badges,
 }: {
+    certificateName: CertificateNameInfo;
+    waiting: WaitingCourse[];
     certificates: Certificate[];
     badges: TopicBadge[];
 }) {
@@ -37,6 +50,10 @@ export default function Certificates({
         <div className="p-4 md:p-6">
             <Head title="My certificates" />
             <Heading title="My certificates" />
+
+            {waiting.length > 0 && (
+                <ConfirmName name={certificateName} waiting={waiting} />
+            )}
 
             {certificates.length > 0 ? (
                 <ul className="grid gap-4 lg:grid-cols-2">
@@ -47,7 +64,7 @@ export default function Certificates({
                         />
                     ))}
                 </ul>
-            ) : (
+            ) : waiting.length > 0 ? null : (
                 <div className="rounded-xl border border-dashed p-10 text-center">
                     <p className="font-medium">No certificate yet</p>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -87,6 +104,71 @@ export default function Certificates({
                 </section>
             )}
         </div>
+    );
+}
+
+/**
+ * The last step after the exam. The certificate is made when the student says
+ * that the name is correct.
+ */
+function ConfirmName({
+    name,
+    waiting,
+}: {
+    name: CertificateNameInfo;
+    waiting: WaitingCourse[];
+}) {
+    const [isCorrecting, setIsCorrecting] = useState(false);
+
+    return (
+        <section className="mb-6 max-w-xl space-y-5 rounded-xl border bg-card p-6">
+            <p className="text-sm text-muted-foreground">
+                You completed{' '}
+                {waiting.map((course) => course.courseTitle).join(', ')}
+            </p>
+            <div>
+                <h2 className="font-medium">Is this name correct?</h2>
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-balance">
+                    {name.current}
+                </p>
+            </div>
+
+            <CertificateNameNotice name={name} />
+
+            {isCorrecting && !name.requested && (
+                <CertificateNameForm
+                    name={name}
+                    onDone={() => setIsCorrecting(false)}
+                />
+            )}
+
+            {!isCorrecting && !name.requested && (
+                <div className="flex flex-wrap gap-3">
+                    {waiting.map((course) => (
+                        <Form
+                            key={course.id}
+                            {...store.form(course.id)}
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <Button disabled={processing}>
+                                    {processing && <Spinner />}
+                                    {waiting.length === 1
+                                        ? 'Yes, make my certificate'
+                                        : `Yes, for ${course.courseTitle}`}
+                                </Button>
+                            )}
+                        </Form>
+                    ))}
+                    <Button
+                        variant="outline"
+                        onClick={() => setIsCorrecting(true)}
+                    >
+                        No, correct it
+                    </Button>
+                </div>
+            )}
+        </section>
     );
 }
 

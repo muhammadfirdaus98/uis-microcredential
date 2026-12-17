@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EnrolmentStatus;
 use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
@@ -124,6 +125,42 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     public function hasConfirmedAge(): bool
     {
         return $this->studentProfile?->age_confirmed_at !== null;
+    }
+
+    /**
+     * A course can be completed only once. This looks at every enrolment,
+     * because the completed one is not always the newest.
+     */
+    public function hasCompleted(Course $course): bool
+    {
+        return $this->enrolments()->whereBelongsTo($course)->where('status', EnrolmentStatus::Completed)->exists();
+    }
+
+    /**
+     * The full name for certificates. The account name can be a nickname.
+     */
+    public function certificateName(): string
+    {
+        return $this->studentProfile->certificate_name ?? $this->name;
+    }
+
+    /**
+     * Locked once a receipt was sent or a course opened. Otherwise a student
+     * could pass the exam and then type the name of a friend.
+     */
+    public function canEditCertificateName(): bool
+    {
+        return $this->enrolments()
+            ->whereNotIn('status', [EnrolmentStatus::PendingPayment, EnrolmentStatus::Cancelled])
+            ->doesntExist();
+    }
+
+    /**
+     * @return HasMany<NameRequest, $this>
+     */
+    public function nameRequests(): HasMany
+    {
+        return $this->hasMany(NameRequest::class);
     }
 
     /**

@@ -32,7 +32,7 @@ class ReceiptSubmitted extends Notification implements ShouldQueue
 
         return (new MailMessage)
             ->subject("Payment to check: {$enrolment->course->title}")
-            ->line("{$enrolment->user->name} sent a payment receipt.")
+            ->line("{$enrolment->user->certificateName()} sent a payment receipt.")
             ->line("Course: {$enrolment->course->title} ({$enrolment->course->code})")
             ->line("Amount: RM {$this->payment->amount}")
             ->line("Transfer reference: {$enrolment->paymentReference()}")

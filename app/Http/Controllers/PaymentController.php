@@ -42,6 +42,7 @@ class PaymentController extends Controller
             'durationWeeks' => $course->duration_weeks,
             'reference' => $enrolment->paymentReference(),
             'bank' => BankAccount::current(),
+            'certificateName' => $request->user()->certificateName(),
             'isInReview' => $enrolment->status === EnrolmentStatus::PaymentReview,
             'lastPayment' => $payment === null ? null : [
                 'id' => $payment->id,

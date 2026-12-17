@@ -1,5 +1,12 @@
 export type LessonType = 'video' | 'pdf' | 'reading' | 'quiz';
 
+export type CertificateNameInfo = {
+    current: string | null;
+    canEdit: boolean;
+    requested: string | null;
+    rejectReason: string | null;
+};
+
 export type CourseCard = {
     slug: string;
     code: string;

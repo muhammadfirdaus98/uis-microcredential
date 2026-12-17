@@ -20,11 +20,12 @@ class EnrolStudent
     {
         $current = $user->enrolmentIn($course);
 
-        if ($current?->hasAccess() || $current?->isAwaitingPayment() || $current?->status === EnrolmentStatus::Completed) {
+        if ($current?->hasAccess() || $current?->isAwaitingPayment()) {
             return $current;
         }
 
-        if (! $course->canBeJoined()) {
+        // A course can be completed only once, see also EnrolmentController.
+        if ($user->hasCompleted($course) || ! $course->canBeJoined()) {
             throw new LogicException('This course cannot be joined right now.');
         }
 

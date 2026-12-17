@@ -59,7 +59,10 @@ function staffMember(UserRole $role): User
     return $user;
 }
 
-function finishCourse(): void
+/**
+ * Passes the exam and says that the name is correct.
+ */
+function finishCourse(bool $confirmName = true): void
 {
     $test = test();
     $exam = "/learn/mc1/{$test->exam->activity_id}/attempts";
@@ -68,6 +71,10 @@ function finishCourse(): void
     $test->post($exam);
     $attempt = $test->exam->attempts()->latest('id')->firstOrFail();
     $test->post("{$exam}/{$attempt->id}/submit", ['answers' => [$test->right->question_id => $test->right->id]]);
+
+    if ($confirmName) {
+        $test->post("/enrolments/{$test->enrolment->id}/certificate")->assertRedirect('/certificates');
+    }
 }
 
 /**
@@ -257,13 +264,13 @@ test('a badge without a picture is not shown until there is one', function () {
     $this->get(route('certificates.index'))->assertInertia(fn ($page) => $page->has('badges', 2));
 });
 
-test('students who finished before this feature get their awards', function () {
+test('students get a badge for a topic that became complete later', function () {
     $this->enrolment->completions()->create(['activity_id' => $this->lesson->id, 'completed_at' => now()]);
     $this->enrolment->forceFill(['status' => EnrolmentStatus::Completed, 'completed_at' => now()])->save();
 
     $this->artisan('awards:sync')->assertSuccessful();
 
-    expect(Certificate::count())->toBe(1)->and(TopicBadge::count())->toBe(1);
+    expect(TopicBadge::count())->toBe(1)->and(Certificate::count())->toBe(0);
 });
 
 test('a lecturer adds badges to their own draft course only', function () {

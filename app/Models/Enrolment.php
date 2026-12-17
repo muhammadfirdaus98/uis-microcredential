@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
-use App\Actions\IssueCertificate;
+use App\Actions\SubmitQuizAttempt;
 use App\Enums\EnrolmentStatus;
+use App\Notifications\CourseCompleted;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -214,8 +215,53 @@ class Enrolment extends Model
             $this->completed_at = now();
             $this->save();
 
-            app(IssueCertificate::class)($this);
+            // The certificate is made after the student confirms the name.
+            $this->user->notify((new CourseCompleted($this))->delay(now()->addHour())->afterCommit());
         }
+    }
+
+    /**
+     * Passed, but no certificate yet. A cancelled certificate only counts when
+     * the student passed again after that, so nobody can bring back their own.
+     */
+    public function needsCertificate(): bool
+    {
+        if ($this->status !== EnrolmentStatus::Completed) {
+            return false;
+        }
+
+        return $this->certificate === null
+            || ($this->certificate->revoked_at !== null && $this->completed_at?->gte($this->certificate->revoked_at));
+    }
+
+    /**
+     * For when the access ended in the middle of a quiz. The student cannot answer
+     * any more, but the saved answers may be enough to pass.
+     */
+    public function scoreOpenAttempts(): void
+    {
+        $this->quizAttempts()
+            ->scopes('inProgress')
+            ->get()
+            ->each(fn (QuizAttempt $attempt) => app(SubmitQuizAttempt::class)($attempt));
+
+        $this->refresh();
+    }
+
+    /**
+     * Only a course with an end date that is not completed, and only the newest
+     * enrolment of the student.
+     */
+    public function canBeExtended(): bool
+    {
+        return in_array($this->status, [EnrolmentStatus::Active, EnrolmentStatus::Expired], true)
+            && $this->access_until !== null
+            && self::query()
+                ->where('user_id', $this->user_id)
+                ->where('course_id', $this->course_id)
+                ->where('id', '>', $this->id)
+                ->where('status', '!=', EnrolmentStatus::Cancelled)
+                ->doesntExist();
     }
 
     /**

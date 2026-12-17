@@ -163,6 +163,7 @@ test('users, courses and enrolments with records cannot be deleted', function ()
     $user = User::factory()->create();
     $course = makeCourse();
     $enrolment = enrol($user, $course);
+    $enrolment->forceFill(['status' => 'completed', 'completed_at' => now()])->save();
     app(IssueCertificate::class)($enrolment);
 
     expect(fn () => $user->delete())->toThrow(QueryException::class)

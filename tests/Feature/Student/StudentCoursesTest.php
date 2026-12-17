@@ -118,7 +118,7 @@ test('a visitor logs in first and then comes back to the enrolment page', functi
 
 test('a student must verify their email first', function () {
     $this->actingAs(User::factory()->unverified()->create())
-        ->post('/courses/mc1/enrol', ['age_confirmed' => '1'])
+        ->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])
         ->assertRedirect(route('verification.notice'));
 
     expect(Enrolment::count())->toBe(0);
@@ -127,7 +127,7 @@ test('a student must verify their email first', function () {
 test('a student can enrol in a free course', function () {
     $this->freezeSecond();
 
-    $this->actingAs($this->student)->post('/courses/mc1/enrol', ['age_confirmed' => '1'])->assertRedirect('/learn/mc1');
+    $this->actingAs($this->student)->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])->assertRedirect('/learn/mc1');
 
     $enrolment = $this->student->enrolmentIn($this->course);
     expect($enrolment->status)->toBe(EnrolmentStatus::Active)
@@ -138,7 +138,7 @@ test('a student can enrol in a free course', function () {
 test('access never ends when the course has no time limit', function () {
     $this->course->update(['duration_weeks' => null]);
 
-    $this->actingAs($this->student)->post('/courses/mc1/enrol', ['age_confirmed' => '1']);
+    $this->actingAs($this->student)->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1']);
 
     expect($this->student->enrolmentIn($this->course)->access_until)->toBeNull();
 });
@@ -149,7 +149,7 @@ test('the student must be 18 or above, and is only asked once', function () {
     $this->post('/courses/mc1/enrol')->assertSessionHasErrors('age_confirmed');
     expect(Enrolment::count())->toBe(0);
 
-    $this->post('/courses/mc1/enrol', ['age_confirmed' => '1'])->assertSessionHasNoErrors();
+    $this->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])->assertSessionHasNoErrors();
 
     publishedCourse();
     $this->actingAs($this->student->fresh());
@@ -159,8 +159,8 @@ test('the student must be 18 or above, and is only asked once', function () {
 
 test('pressing enrol twice creates one enrolment', function () {
     $this->actingAs($this->student);
-    $this->post('/courses/mc1/enrol', ['age_confirmed' => '1'])->assertRedirect('/learn/mc1');
-    $this->post('/courses/mc1/enrol', ['age_confirmed' => '1'])->assertRedirect('/learn/mc1');
+    $this->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])->assertRedirect('/learn/mc1');
+    $this->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])->assertRedirect('/learn/mc1');
 
     expect(Enrolment::count())->toBe(1);
 });
@@ -173,7 +173,7 @@ test('paid, closed and hidden courses cannot be joined for free', function () {
 
     foreach (['mc2', 'mc3', 'mc4'] as $slug) {
         $this->get("/courses/{$slug}/enrol")->assertRedirect("/courses/{$slug}");
-        $this->post("/courses/{$slug}/enrol", ['age_confirmed' => '1', 'no_refund_accepted' => '1'])->assertRedirect("/courses/{$slug}");
+        $this->post("/courses/{$slug}/enrol", ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1', 'no_refund_accepted' => '1'])->assertRedirect("/courses/{$slug}");
     }
 
     expect(Enrolment::count())->toBe(0);
@@ -185,7 +185,7 @@ test('after the access ends the student can enrol again and starts from zero', f
     $this->travel(9)->weeks();
     $this->actingAs($this->student)->get('/learn/mc1')->assertRedirect(route('dashboard'));
 
-    $this->post('/courses/mc1/enrol', ['age_confirmed' => '1'])->assertRedirect('/learn/mc1');
+    $this->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])->assertRedirect('/learn/mc1');
 
     $new = $this->student->enrolmentIn($this->course);
     expect($new->is($old))->toBeFalse()

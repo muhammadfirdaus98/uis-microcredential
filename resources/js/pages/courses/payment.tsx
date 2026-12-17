@@ -25,6 +25,7 @@ type Props = {
         accountName: string;
         accountNumber: string;
     } | null;
+    certificateName: string;
     isInReview: boolean;
     lastPayment: {
         id: number;
@@ -42,6 +43,10 @@ export default function Payment(props: Props) {
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance">
                 {props.course.title}
             </h1>
+
+            <p className="mt-2 text-sm text-muted-foreground">
+                Name on certificate: {props.certificateName}
+            </p>
 
             {props.isInReview ? <InReview {...props} /> : <PayNow {...props} />}
         </div>
@@ -186,6 +191,7 @@ function ReceiptForm({ slug }: { slug: string }) {
                             accept=".pdf,.jpg,.jpeg,.png"
                             required
                             aria-invalid={isTooBig || !!errors.receipt}
+                            aria-describedby="receipt_help"
                             onChange={(event) => {
                                 const file = event.target.files?.[0];
                                 setIsTooBig(!!file && file.size > MAX_BYTES);
@@ -198,6 +204,12 @@ function ReceiptForm({ slug }: { slug: string }) {
                                     : errors.receipt
                             }
                         />
+                        <p
+                            id="receipt_help"
+                            className="text-sm text-muted-foreground"
+                        >
+                            Please cover your IC number if it is on the receipt.
+                        </p>
                     </div>
                     <Button disabled={processing || isTooBig}>
                         {processing ? <Spinner /> : <Upload />}

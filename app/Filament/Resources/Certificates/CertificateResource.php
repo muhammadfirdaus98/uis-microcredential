@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Certificates;
 
+use App\Actions\SetCertificateName;
 use App\Filament\Resources\Certificates\Pages\ListCertificates;
 use App\Models\Certificate;
+use App\Support\CertificateName;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -46,7 +48,7 @@ class CertificateResource extends Resource
                 TernaryFilter::make('revoked_at')->label('Cancelled')->nullable(),
             ])
             ->emptyStateHeading('No certificates yet')
-            ->emptyStateDescription('A student gets one automatically after passing the final exam.')
+            ->emptyStateDescription('A student gets one after passing the final exam and checking the name.')
             ->recordActions([
                 Action::make('open')
                     ->label('Open PDF')
@@ -67,12 +69,12 @@ class CertificateResource extends Resource
             ->label('Correct the name')
             ->icon(Heroicon::OutlinedPencilSquare)
             ->authorize('update')
-            ->modalDescription('The number and the QR code stay the same. Ask the student to download the certificate again.')
+            ->modalDescription('This changes the name on all certificates of this student. The numbers and QR codes stay the same. Ask the student to download the certificate again.')
             ->fillForm(fn (Certificate $record): array => $record->only('student_name'))
             ->schema([
-                TextInput::make('student_name')->label('Full name')->required()->maxLength(255),
+                TextInput::make('student_name')->label('Full name')->required()->rules(CertificateName::rules())->validationMessages(['regex' => 'Use only the letters in the name, without numbers.']),
             ])
-            ->action(fn (Certificate $record, array $data) => $record->update(['student_name' => $data['student_name']]));
+            ->action(fn (Certificate $record, array $data, SetCertificateName $setName) => $setName($record->enrolment->user, CertificateName::clean($data['student_name'])));
     }
 
     private static function cancelAction(): Action

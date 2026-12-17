@@ -1,4 +1,5 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
+import { CertificateNameField } from '@/components/certificate-name';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,15 +9,19 @@ import { formatFee, formatWeeks } from '@/lib/format';
 import { show } from '@/routes/courses';
 import { store } from '@/routes/courses/enrol';
 import { edit as editProfile } from '@/routes/profile';
-import type { CourseCard } from '@/types';
+import type { CertificateNameInfo, CourseCard } from '@/types';
 
 type Props = {
     course: CourseCard;
+    certificateName: CertificateNameInfo;
     needsAgeConfirmation: boolean;
 };
 
-export default function Enrol({ course, needsAgeConfirmation }: Props) {
-    const { auth } = usePage().props;
+export default function Enrol({
+    course,
+    certificateName,
+    needsAgeConfirmation,
+}: Props) {
     const isFree = course.fee === 0;
 
     return (
@@ -41,20 +46,24 @@ export default function Enrol({ course, needsAgeConfirmation }: Props) {
                             : 'Does not expire'}
                     </dd>
                 </div>
-                <div className="flex justify-between gap-6 p-4">
-                    <dt className="text-muted-foreground">
-                        Name on certificate
-                    </dt>
-                    <dd className="text-right">
-                        <span className="font-medium">{auth.user.name}</span>
-                        <Link
-                            href={editProfile()}
-                            className="ml-2 underline underline-offset-4"
-                        >
-                            Change
-                        </Link>
-                    </dd>
-                </div>
+                {!certificateName.canEdit && (
+                    <div className="flex justify-between gap-6 p-4">
+                        <dt className="text-muted-foreground">
+                            Name on certificate
+                        </dt>
+                        <dd className="text-right">
+                            <span className="font-medium">
+                                {certificateName.current}
+                            </span>
+                            <Link
+                                href={editProfile()}
+                                className="ml-2 underline underline-offset-4"
+                            >
+                                Not correct?
+                            </Link>
+                        </dd>
+                    </div>
+                )}
             </dl>
 
             {course.durationWeeks && (
@@ -69,6 +78,13 @@ export default function Enrol({ course, needsAgeConfirmation }: Props) {
             <Form {...store.form(course.slug)} className="mt-6 space-y-6">
                 {({ processing, errors }) => (
                     <>
+                        {certificateName.canEdit && (
+                            <CertificateNameField
+                                defaultValue={certificateName.current ?? ''}
+                                error={errors.certificate_name}
+                            />
+                        )}
+
                         {needsAgeConfirmation && (
                             <Confirmation
                                 name="age_confirmed"

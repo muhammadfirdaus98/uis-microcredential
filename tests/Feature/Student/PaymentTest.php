@@ -52,7 +52,7 @@ function personWithRole(UserRole $role): User
 function joinPaid(User $user, string $slug = 'mc1'): Enrolment
 {
     test()->actingAs($user)
-        ->post("/courses/{$slug}/enrol", ['age_confirmed' => '1', 'no_refund_accepted' => '1'])
+        ->post("/courses/{$slug}/enrol", ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1', 'no_refund_accepted' => '1'])
         ->assertRedirect("/courses/{$slug}/payment");
 
     return Enrolment::query()->latest('id')->firstOrFail();
@@ -157,7 +157,7 @@ test('after the access ends the student pays the full fee again', function () {
 // ---------------------------------------------------------------- before paying
 
 test('the student must accept that there is no refund', function () {
-    $this->actingAs($this->student)->post('/courses/mc1/enrol', ['age_confirmed' => '1'])->assertSessionHasErrors('no_refund_accepted');
+    $this->actingAs($this->student)->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1'])->assertSessionHasErrors('no_refund_accepted');
 
     expect(Enrolment::count())->toBe(0);
 });
@@ -166,7 +166,7 @@ test('paid courses stay closed until the bank account is filled in', function ()
     config(['payment.bank.account_number' => '']);
 
     $this->actingAs($this->student)->get('/courses/mc1')->assertInertia(fn (Assert $page) => $page->where('course.canBeJoined', false));
-    $this->post('/courses/mc1/enrol', ['age_confirmed' => '1', 'no_refund_accepted' => '1'])->assertRedirect('/courses/mc1');
+    $this->post('/courses/mc1/enrol', ['certificate_name' => 'Nur Aisyah', 'age_confirmed' => '1', 'no_refund_accepted' => '1'])->assertRedirect('/courses/mc1');
     expect(Enrolment::count())->toBe(0);
 });
 
@@ -272,7 +272,10 @@ test('only bendahari can approve or reject', function (UserRole $role) {
     joinPaid($this->student);
     $payment = sendReceipt($this->student);
 
-    reviewPage(personWithRole($role), $payment)->assertActionHidden('approve')->assertActionHidden('reject');
+    reviewPage(personWithRole($role), $payment)->assertActionHidden('approve')->assertActionHidden('reject')->assertSee('Only Bendahari can approve');
+
+    reviewPage($this->finance, $payment)->assertDontSee('Waiting for Bendahari')->callAction('approve');
+    reviewPage(personWithRole($role), $payment)->assertDontSee('Waiting for Bendahari');
 })->with([[UserRole::Admin]]);
 
 test('lecturers and students cannot see payments', function () {
@@ -297,7 +300,7 @@ test('bendahari cannot approve their own payment', function () {
     joinPaid($this->finance);
     $payment = sendReceipt($this->finance);
 
-    reviewPage($this->finance, $payment)->assertActionHidden('approve');
+    reviewPage($this->finance, $payment)->assertActionHidden('approve')->assertSee('another Bendahari must approve');
 });
 
 test('a payment is decided once, even from two open pages', function () {
@@ -333,7 +336,7 @@ test('the emails can be written', function () {
     $payment->refresh();
 
     expect((string) (new ReceiptSubmitted($payment))->toMail($this->finance)->render())
-        ->toContain($this->student->name)->toContain($payment->enrolment->paymentReference())->toContain("/admin/payments/{$payment->id}")
+        ->toContain('Nur Aisyah')->toContain($payment->enrolment->paymentReference())->toContain("/admin/payments/{$payment->id}")
         ->and((string) (new PaymentRejected($payment))->toMail($this->student)->render())->toContain('Not clear')->toContain('/courses/mc1/payment');
 
     $payment->enrolment->activate();
