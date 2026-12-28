@@ -192,7 +192,13 @@ test('the number is not the code', function () {
     finishCourse();
     $serial = Certificate::sole()->serial_no;
 
-    $this->get('/verify/'.$serial)->assertInertia(fn ($page) => $page->where('certificate', null));
+    // A number that does not exist gets the same answer, so nobody learns anything from it.
+    foreach ([$serial, 'UIS-MC-2026-99999'] as $number) {
+        $this->followingRedirects()->get('/verify?code='.$number)->assertInertia(fn ($page) => $page
+            ->where('code', $number)
+            ->where('isNumber', true)
+            ->where('certificate', null));
+    }
 });
 
 test('an admin cancels a certificate and makes it valid again', function () {

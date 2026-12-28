@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\InvitationController;
+use App\Http\Controllers\Auth\LoginEmailController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CertificateNameController;
 use App\Http\Controllers\CourseController;
@@ -27,6 +28,8 @@ Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::get('auth/google', [GoogleLoginController::class, 'redirect'])->name('google.redirect');
     Route::get('auth/google/callback', [GoogleLoginController::class, 'callback'])->name('google.callback');
 });
+
+Route::post('login/email', LoginEmailController::class)->middleware(['guest', 'throttle:login-email'])->name('login.email');
 
 Route::get('invitation/{user}', InvitationController::class)->middleware('throttle:20,1')->name('invitation');
 

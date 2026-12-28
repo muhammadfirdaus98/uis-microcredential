@@ -20,17 +20,29 @@ class VerifyCertificateController extends Controller
         $code = $this->clean($request->query('code'));
 
         return $code === ''
-            ? Inertia::render('verify', ['code' => null, 'certificate' => null])
+            ? Inertia::render('verify', ['code' => null, 'isNumber' => false, 'certificate' => null])
             : to_route('verify.show', ['code' => Certificate::formatCode($code)]);
     }
 
     public function show(string $code): Response
     {
         $code = $this->clean($code);
+
+        // The certificate number is easy to guess, so it never opens a certificate.
+        // Only its shape is checked: this does not tell if the number exists.
+        if (preg_match('/^UISMC(\d{4})(\d{5,})$/', $code, $number) === 1) {
+            return Inertia::render('verify', [
+                'code' => "UIS-MC-{$number[1]}-{$number[2]}",
+                'isNumber' => true,
+                'certificate' => null,
+            ]);
+        }
+
         $certificate = Certificate::query()->where('verify_code', $code)->first();
 
         return Inertia::render('verify', [
             'code' => Certificate::formatCode($code),
+            'isNumber' => false,
             'certificate' => $certificate === null ? null : [
                 'studentName' => $certificate->student_name,
                 'courseTitle' => $certificate->course_title,

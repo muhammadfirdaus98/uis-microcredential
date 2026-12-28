@@ -7,9 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { login } from '@/routes';
-import { email } from '@/routes/password';
+import { email as sendLink } from '@/routes/password';
 
-export default function ForgotPassword({ status }: { status?: string }) {
+type Props = {
+    /** Typed on the login page before. */
+    email: string | null;
+    status?: string;
+};
+
+export default function ForgotPassword({ email, status }: Props) {
     return (
         <>
             <Head title="Forgot password" />
@@ -21,7 +27,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
             )}
 
             <div className="space-y-6">
-                <Form {...email.form()}>
+                <Form {...sendLink.form()}>
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
@@ -30,6 +36,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                     id="email"
                                     type="email"
                                     name="email"
+                                    defaultValue={email ?? undefined}
                                     autoComplete="off"
                                     autoFocus
                                     placeholder="email@example.com"

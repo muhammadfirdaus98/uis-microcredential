@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -62,6 +63,7 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
+            'email' => $request->session()->get('loginEmail'),
             'status' => $request->session()->get('status'),
         ]));
 
@@ -69,7 +71,8 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
+        Fortify::registerView(fn (Request $request) => Inertia::render('auth/register', [
+            'email' => $request->session()->get('loginEmail'),
             'canUseGoogle' => filled(config('services.google.client_id')),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
@@ -92,6 +95,16 @@ class FortifyServiceProvider extends ServiceProvider
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
+        });
+
+        // Step 1 says if an account exists, so nobody may try a long list of emails.
+        // Not lower: on campus, many students share one address.
+        RateLimiter::for('login-email', function (Request $request) {
+            return Limit::perMinute(30)->by($request->ip())->response(function (Request $request, array $headers): never {
+                throw ValidationException::withMessages([
+                    'email' => __('Too many tries. Please wait :seconds seconds and try again.', ['seconds' => $headers['Retry-After'] ?? 60]),
+                ]);
+            });
         });
 
         RateLimiter::for('passkeys', function (Request $request) {

@@ -306,17 +306,19 @@ export default function Home({
             <Section className="pb-0 sm:pt-24 sm:pb-0">
                 <div className="grid overflow-hidden rounded-xl bg-credential text-credential-foreground md:grid-cols-[4fr_3fr]">
                     <div className="p-6 sm:p-10 lg:p-12">
-                        <SectionTitle>Check a certificate</SectionTitle>
+                        <SectionTitle>
+                            Employers: check a certificate
+                        </SectionTitle>
                         <p className="mt-3 max-w-md text-lg text-pretty">
-                            Type the code printed on the certificate to see if
-                            it is real.
+                            Type the check code on the certificate to see if UIS
+                            really issued it.
                         </p>
                         <Form {...verify.form()} className="mt-6 max-w-md">
                             <label
                                 htmlFor="code"
                                 className="text-sm font-semibold"
                             >
-                                Certificate code
+                                Check code
                             </label>
                             <div className="mt-2 flex gap-2">
                                 <Input

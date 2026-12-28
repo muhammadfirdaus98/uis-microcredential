@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { CircleCheck, CircleX } from 'lucide-react';
+import { CircleCheck, CircleX, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,9 +17,12 @@ type Certificate = {
 
 export default function Verify({
     code,
+    isNumber,
     certificate,
 }: {
     code: string | null;
+    /** They typed the certificate number, not the check code. */
+    isNumber: boolean;
     certificate: Certificate | null;
 }) {
     return (
@@ -36,10 +39,11 @@ export default function Verify({
                 Universiti Islam Selangor.
             </p>
 
-            {code && <Result certificate={certificate} />}
+            {isNumber && <NumberTyped />}
+            {code && !isNumber && <Result certificate={certificate} />}
 
             <Form {...index.form()} className="mt-8 space-y-2">
-                <Label htmlFor="code">Code on the certificate</Label>
+                <Label htmlFor="code">Check code on the certificate</Label>
                 <div className="flex gap-2">
                     <Input
                         key={code}
@@ -55,6 +59,21 @@ export default function Verify({
                 </div>
             </Form>
         </div>
+    );
+}
+
+function NumberTyped() {
+    return (
+        <section className="mt-8 rounded-xl border border-info/40 bg-info-subtle p-6">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <Info className="size-6 shrink-0 text-info" />
+                This is the certificate number
+            </h2>
+            <p className="mt-2 text-sm">
+                Please type the check code printed below it. It has 12 letters
+                and numbers, like ABCD-EFGH-JKLM.
+            </p>
+        </section>
     );
 }
 
