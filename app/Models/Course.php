@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
@@ -32,13 +33,20 @@ use LogicException;
  * @property bool $enrolment_open
  * @property CarbonImmutable|null $published_at
  * @property int|null $published_by
+ * @property CarbonImmutable|null $featured_at
  *
- * status, published_at and published_by are not fillable on purpose:
+ * status, published_at, published_by and featured_at are not fillable on purpose:
  * only PP / ID may publish, so set them explicitly in that action.
  */
 #[Fillable(['code', 'title', 'slug', 'description', 'cover_image', 'duration_weeks', 'learning_hours', 'fee', 'enrolment_open'])]
 class Course extends Model
 {
+    protected static function booted(): void
+    {
+        // One by one, because the database would not delete their files.
+        static::deleting(fn (Course $course) => $course->sections()->get()->each->delete());
+    }
+
     /**
      * @var array<string, mixed>
      */
@@ -60,6 +68,7 @@ class Course extends Model
             'fee' => 'decimal:2',
             'enrolment_open' => 'boolean',
             'published_at' => 'datetime',
+            'featured_at' => 'datetime',
         ];
     }
 
@@ -123,6 +132,33 @@ class Course extends Model
     protected function published(Builder $query): void
     {
         $query->where('status', CourseStatus::Published);
+    }
+
+    /**
+     * The admin chose this course for the large card on the home page.
+     */
+    public function isFeatured(): bool
+    {
+        return $this->featured_at !== null;
+    }
+
+    /**
+     * Only one course has the large card, so this takes it from the other one.
+     */
+    public function feature(): void
+    {
+        DB::transaction(function (): void {
+            self::query()->whereNotNull('featured_at')->update(['featured_at' => null]);
+
+            $this->featured_at = CarbonImmutable::now();
+            $this->save();
+        });
+    }
+
+    public function unfeature(): void
+    {
+        $this->featured_at = null;
+        $this->save();
     }
 
     /**

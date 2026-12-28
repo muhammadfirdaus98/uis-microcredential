@@ -17,6 +17,39 @@ export type CourseCard = {
     learningHours: number | null;
 };
 
+export type CourseListItem = CourseCard & {
+    /** Null when the student can enrol, and for visitors. */
+    myStatus: EnrolmentSummary['status'] | null;
+};
+
+/** A course in "Browse courses". */
+export type BrowseCourse = CourseListItem & {
+    /** The first learning outcomes (CLO). */
+    outcomes: { id: number; code: string; description: string }[];
+    /** How many there are in total. */
+    outcomeCount: number;
+};
+
+/** A course on the home page. */
+export type HomeCourse = CourseListItem & {
+    /** The start of the description. Empty when there is none. */
+    summary: string;
+};
+
+export type CourseListProps = {
+    courses: {
+        data: BrowseCourse[];
+        total: number;
+        current_page: number;
+        last_page: number;
+        prev_page_url: string | null;
+        next_page_url: string | null;
+    };
+    search: string;
+    price: 'all' | 'free' | 'paid';
+    sort: 'title' | 'newest' | 'fee';
+};
+
 export type Lesson = {
     id: number;
     title: string;
@@ -39,6 +72,14 @@ export type Topic<T extends Lesson = Lesson> = {
     groups: LessonGroup<T>[];
 };
 
+/** A topic on the public course page. */
+export type TopicDetails = Topic & {
+    /** Clean HTML. Null when the lecturer wrote none. */
+    intro: string | null;
+    /** Null unless every topic has a picture. */
+    imageUrl: string | null;
+};
+
 export type CourseDetails = CourseCard & {
     description: string | null;
     isFree: boolean;
@@ -46,7 +87,7 @@ export type CourseDetails = CourseCard & {
     canBeJoined: boolean;
     outcomes: { id: number; description: string }[];
     lecturers: { name: string; isCoordinator: boolean }[];
-    topics: Topic[];
+    topics: TopicDetails[];
 };
 
 export type EnrolmentSummary = {

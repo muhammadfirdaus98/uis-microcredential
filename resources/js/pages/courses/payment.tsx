@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { formatDateTime, formatFee, formatWeeks } from '@/lib/format';
 import { dashboard } from '@/routes';
+import { index as courses, payment, show } from '@/routes/courses';
 import { destroy, store } from '@/routes/courses/payment';
 import { receipt as receiptUrl } from '@/routes/payments';
 
@@ -52,6 +53,14 @@ export default function Payment(props: Props) {
         </div>
     );
 }
+
+Payment.layout = ({ course }: Props) => ({
+    breadcrumbs: [
+        { title: 'Browse courses', href: courses() },
+        { title: course.title, href: show(course.slug) },
+        { title: 'Payment', href: payment(course.slug) },
+    ],
+});
 
 function InReview({ amount, durationWeeks, lastPayment }: Props) {
     return (

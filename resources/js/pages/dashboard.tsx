@@ -6,9 +6,9 @@ import { ProgressBar } from '@/components/progress-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDate, formatDaysLeft } from '@/lib/format';
-import { dashboard, home } from '@/routes';
+import { dashboard } from '@/routes';
 import { index as certificates } from '@/routes/certificates';
-import { payment, show } from '@/routes/courses';
+import { index as courses, payment, show } from '@/routes/courses';
 import { index as learn } from '@/routes/learn';
 import type { CourseCard, EnrolmentSummary } from '@/types';
 
@@ -48,7 +48,7 @@ export default function Dashboard({
                             Courses you enrol in will appear here.
                         </p>
                         <Button className="mt-4" asChild>
-                            <Link href={home()}>Browse courses</Link>
+                            <Link href={courses()}>Browse courses</Link>
                         </Button>
                     </div>
                 )}

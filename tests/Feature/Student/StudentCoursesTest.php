@@ -64,22 +64,157 @@ test('visitors see published courses only', function () {
 
     $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('courses/index')
+        ->has('courses', 1)
+        ->where('courses.0.title', 'Course MC1')
+        ->where('courseCount', 1));
+
+    $this->get('/courses')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('courses/browse')
         ->has('courses.data', 1)
-        ->where('courses.data.0.title', 'Course MC1'));
+        ->where('courses.data.0.title', 'Course MC1')
+        ->where('courses.data.0.myStatus', null));
 
     $this->get('/courses/mc2')->assertNotFound();
     $this->get('/courses/mc3')->assertNotFound();
 });
 
+test('the home page shows the newest course large and three more', function () {
+    foreach (range(2, 5) as $number) {
+        publishedCourse(['description' => "Line one\n\n".str_repeat('word ', 60)])
+            ->forceFill(['published_at' => now()->addMinutes($number)])
+            ->save();
+    }
+    Course::firstWhere('slug', 'mc5')->staff()->attach(User::factory()->create(['name' => 'Dr. Aminah']), ['role' => 'coordinator']);
+
+    $this->travel(1)->hours();
+    $page = $this->get('/')->assertOk();
+
+    expect(array_column($page->inertiaProps('courses'), 'slug'))->toBe(['mc5', 'mc4', 'mc3', 'mc2'])
+        ->and($page->inertiaProps('courseCount'))->toBe(5)
+        ->and($page->inertiaProps('featuredLecturers'))->toBe(['Dr. Aminah'])
+        ->and($page->inertiaProps('courses.0.summary'))->toStartWith('Line one word')->toEndWith('word…')
+        ->and(mb_strlen($page->inertiaProps('courses.0.summary')))->toBeLessThanOrEqual(161);
+});
+
+test('the course that the admin chose is large on the home page', function () {
+    $newest = publishedCourse(['title' => 'Newest']);
+    $newest->forceFill(['published_at' => now()->addDay()])->save();
+    $titles = fn () => array_column($this->get('/')->assertOk()->inertiaProps('courses'), 'title');
+
+    expect($titles())->toBe(['Newest', 'Course MC1']);
+
+    $this->course->feature();
+    expect($titles())->toBe(['Course MC1', 'Newest']);
+
+    // One at a time.
+    $newest->feature();
+    expect($titles())->toBe(['Newest', 'Course MC1'])
+        ->and($this->course->fresh()->isFeatured())->toBeFalse();
+
+    // A course that is not published is never shown.
+    $this->course->fresh()->feature();
+    $this->course->fresh()->forceFill(['status' => 'draft'])->save();
+    expect($titles())->toBe(['Newest']);
+});
+
+test('the home page shows the first learning outcomes of the large course', function () {
+    $this->course->outcomes()->delete();
+    expect($this->get('/')->assertOk()->inertiaProps('featuredOutcomes'))->toBe([]);
+
+    foreach (['One', 'Two', 'Three', 'Four'] as $order => $text) {
+        $this->course->outcomes()->create(['code' => 'CLO'.($order + 1), 'description' => $text]);
+    }
+    expect(array_column($this->get('/')->assertOk()->inertiaProps('featuredOutcomes'), 'description'))->toBe(['One', 'Two', 'Three']);
+});
+
+test('the home page opens without any course', function () {
+    $this->course->forceFill(['status' => 'draft'])->save();
+
+    $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('courses', 0)
+        ->has('featuredLecturers', 0)
+        ->where('courseCount', 0));
+});
+
 test('courses can be searched', function () {
     publishedCourse(['title' => 'Tadabbur']);
 
-    $titles = fn (string $query) => collect($this->get("/?{$query}")->assertOk()->inertiaProps('courses.data'))->pluck('title')->all();
+    $titles = fn (string $query) => collect($this->get("/courses?{$query}")->assertOk()->inertiaProps('courses.data'))->pluck('title')->all();
 
     expect($titles('search=tadab'))->toBe(['Tadabbur'])
         ->and($titles('search=mc1'))->toBe(['Course MC1'])
         ->and($titles('search=nothing'))->toBe([])
         ->and($titles('search[]=x'))->toHaveCount(2);
+});
+
+test('the course cards show the first learning outcomes', function () {
+    foreach (range(1, 5) as $number) {
+        $this->course->outcomes()->create(['code' => "CLO {$number}", 'description' => "Outcome {$number}"]);
+    }
+    publishedCourse(['title' => 'Without outcomes']);
+
+    $courses = $this->get('/courses')->assertOk()->inertiaProps('courses.data');
+
+    expect(array_column($courses[0]['outcomes'], 'code'))->toBe(['CLO 1', 'CLO 2', 'CLO 3'])
+        ->and($courses[0]['outcomes'][0]['description'])->toBe('Outcome 1')
+        ->and($courses[0]['outcomeCount'])->toBe(5)
+        ->and($courses[1]['outcomes'])->toBe([])
+        ->and($courses[1]['outcomeCount'])->toBe(0);
+});
+
+test('courses can be filtered by price and sorted', function () {
+    publishedCourse(['title' => 'Expensive', 'fee' => 160])->forceFill(['published_at' => now()->addDay()])->save();
+    publishedCourse(['title' => 'Affordable', 'fee' => 50])->forceFill(['published_at' => now()->addDays(2)])->save();
+    $this->course->forceFill(['published_at' => now()])->save();
+
+    $slugs = fn (string $query) => collect($this->get("/courses?{$query}")->assertOk()->inertiaProps('courses.data'))->pluck('slug')->all();
+
+    expect($slugs('price=free'))->toBe(['mc1'])
+        ->and($slugs('price=paid'))->toBe(['mc3', 'mc2'])
+        ->and($slugs('sort=fee'))->toBe(['mc1', 'mc3', 'mc2'])
+        ->and($slugs('sort=newest'))->toBe(['mc3', 'mc2', 'mc1'])
+        ->and($slugs('price=paid&sort=fee&search=exp'))->toBe(['mc2'])
+        ->and($slugs('price[]=free&sort=wrong'))->toBe(['mc3', 'mc1', 'mc2']);
+});
+
+test('students browse and search the courses inside the student area', function () {
+    publishedCourse(['title' => 'Tadabbur']);
+    publishedCourse(['title' => 'Hidden draft'])->forceFill(['status' => 'draft'])->save();
+
+    $this->actingAs($this->student)->get('/courses')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('courses/browse')
+        ->has('courses.data', 2));
+
+    $this->get('/courses?search=tadab')->assertInertia(fn (Assert $page) => $page
+        ->has('courses.data', 1)
+        ->where('courses.data.0.title', 'Tadabbur')
+        ->where('search', 'tadab'));
+});
+
+test('the course cards show where the student is, and the fee when they can enrol', function () {
+    $status = fn (string $url = '/courses') => $this->get($url)->assertOk()->inertiaProps($url === '/' ? 'courses.0.myStatus' : 'courses.data.0.myStatus');
+    $enrolment = Enrolment::create(['user_id' => $this->student->id, 'course_id' => $this->course->id, 'fee' => 50]);
+
+    expect($status('/'))->toBeNull();
+
+    $this->actingAs(User::factory()->create());
+    expect($status())->toBeNull();
+
+    $this->actingAs($this->student);
+    expect($status())->toBe('pending_payment');
+
+    $enrolment->activate();
+    expect($status())->toBe('active')->and($status('/'))->toBe('active');
+
+    $this->travel(9)->weeks();
+    expect($status())->toBeNull();
+    $enrolment->forceFill(['status' => 'expired'])->save();
+    expect($status())->toBeNull();
+
+    // Still completed after the access ends, also with a newer enrolment.
+    $enrolment->forceFill(['status' => 'completed'])->save();
+    Enrolment::create(['user_id' => $this->student->id, 'course_id' => $this->course->id, 'fee' => 50])->forceFill(['status' => 'cancelled'])->save();
+    expect($status())->toBe('completed');
 });
 
 test('the course page shows the lecturers of this course, without their email', function () {
@@ -105,6 +240,21 @@ test('the public page does not leak lesson content', function () {
         ->assertInertia(fn (Assert $page) => $page->component('courses/show')->has('course.topics', 2)->where('enrolment', null))
         ->assertDontSee('Secret text')->assertDontSee('dQw4w9WgXcQ')->assertDontSee('slides/a.pdf')
         ->assertDontSee('Inside info')->assertDontSee('Hidden notes');
+});
+
+test('the course page shows the introduction of each topic, and pictures when every topic has one', function () {
+    [$one, $two] = $this->course->sections;
+    $one->update(['intro' => '<p>After this topic you can</p><script>bad()</script>', 'image_path' => 'topic-images/one.jpg']);
+    $two->update(['intro' => '<p></p>']);
+    $topics = fn () => $this->get('/courses/mc1')->assertOk()->inertiaProps('course.topics');
+
+    expect($topics()[0]['intro'])->toContain('After this topic')->not->toContain('script')
+        ->and($topics()[1]['intro'])->toBeNull()
+        ->and(array_column($topics(), 'imageUrl'))->toBe([null, null]);
+
+    $two->update(['image_path' => 'topic-images/two.jpg']);
+    expect($topics()[0]['imageUrl'])->toEndWith('storage/topic-images/one.jpg')
+        ->and($topics()[1]['imageUrl'])->toEndWith('storage/topic-images/two.jpg');
 });
 
 // ---------------------------------------------------------------- enrolling
@@ -245,6 +395,27 @@ test('a lesson shows its content, with unsafe html removed', function () {
 
     $this->get('/learn/mc1/'.activityOf($this->course, 'video')->id)->assertInertia(fn (Assert $page) => $page
         ->where('lesson.youtubeId', 'dQw4w9WgXcQ'));
+});
+
+test('an uploaded video is private and sent in small parts', function () {
+    $size = 5 * 1024 * 1024;
+    Storage::fake('local')->put('videos/a.mp4', str_repeat('v', $size));
+    $video = activityOf($this->course, 'video');
+    $video->update(['video_url' => null, 'video_path' => 'videos/a.mp4']);
+    $url = "/learn/mc1/{$video->id}/file";
+
+    $this->get($url)->assertRedirect(route('login'));
+    $this->actingAs($this->student)->get($url)->assertRedirect();
+
+    startCourse($this->student, $this->course);
+    $this->get("/learn/mc1/{$video->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('lesson.hasVideoFile', true)->where('lesson.youtubeId', null))
+        ->assertDontSee('videos/a.mp4');
+
+    $part = 4 * 1024 * 1024;
+    $this->get($url, ['Range' => 'bytes=0-'])->assertStatus(206)->assertHeader('Content-Range', 'bytes 0-'.($part - 1)."/{$size}");
+    $this->get($url, ['Range' => "bytes={$part}-"])->assertStatus(206)->assertHeader('Content-Range', "bytes {$part}-".($size - 1)."/{$size}");
+    $this->get($url, ['Range' => 'bytes=10-19'])->assertStatus(206)->assertHeader('Content-Range', "bytes 10-19/{$size}");
 });
 
 test('each new topic opens with its introduction, then the lessons follow', function () {

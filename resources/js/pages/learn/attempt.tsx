@@ -106,7 +106,7 @@ export default function LearnAttempt({
                             className={cn(
                                 'flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium tabular-nums',
                                 secondsLeft <= 60 &&
-                                    'border-destructive text-destructive dark:text-red-400',
+                                    'border-destructive text-error',
                             )}
                         >
                             <Clock className="size-4" />

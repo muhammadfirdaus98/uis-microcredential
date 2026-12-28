@@ -60,8 +60,13 @@ class CourseForm
                             ->disk('public')
                             ->visibility('public')
                             ->directory('course-covers')
-                            ->maxSize(2048)
-                            ->helperText('Up to 2 MB.')
+                            ->maxSize(10240)
+                            // The browser makes it smaller before the upload, so the course list stays fast.
+                            ->automaticallyResizeImagesMode('contain')
+                            ->automaticallyResizeImagesToWidth('1600')
+                            ->automaticallyResizeImagesToHeight('1600')
+                            ->automaticallyUpscaleImagesWhenResizing(false)
+                            ->helperText('Up to 10 MB. Large images are made smaller automatically.')
                             ->columnSpanFull(),
                     ]),
 

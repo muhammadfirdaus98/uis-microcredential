@@ -47,8 +47,7 @@ export default function LearnResult({ course, lesson, result, review }: Props) {
             <div
                 className={cn(
                     'mt-6 rounded-xl border p-8 text-center',
-                    result.passed &&
-                        'border-green-600/40 bg-green-50 dark:bg-green-950/30',
+                    result.passed && 'border-success/40 bg-success-subtle',
                 )}
             >
                 <p className="text-5xl font-semibold tracking-tight tabular-nums">
@@ -162,12 +161,12 @@ function ReviewRow({ number, item }: { number: number; item: ReviewItem }) {
             {item.isCorrect ? (
                 <Check
                     aria-label="Correct"
-                    className="mt-0.5 size-5 shrink-0 text-green-600 dark:text-green-500"
+                    className="mt-0.5 size-5 shrink-0 text-success"
                 />
             ) : (
                 <X
                     aria-label="Wrong"
-                    className="mt-0.5 size-5 shrink-0 text-destructive dark:text-red-400"
+                    className="mt-0.5 size-5 shrink-0 text-error"
                 />
             )}
             <div className="min-w-0 flex-1">

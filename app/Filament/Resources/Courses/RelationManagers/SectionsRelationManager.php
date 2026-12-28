@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\Section;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -88,7 +89,7 @@ class SectionsRelationManager extends RelationManager
     }
 
     /**
-     * @return array<TextInput|RichEditor>
+     * @return array<TextInput|RichEditor|FileUpload>
      */
     private function getTopicFields(): array
     {
@@ -96,9 +97,22 @@ class SectionsRelationManager extends RelationManager
             TextInput::make('title')->required()->maxLength(255)->placeholder('Topic 1: ...'),
             RichEditor::make('intro')
                 ->label('Introduction')
-                ->helperText('Shown at the top of the topic. For example, what students can do after it.')
+                ->helperText('Shown at the top of the topic, and to everyone on the public course page. For example, what students can do after it. Do not put private links here.')
                 ->disableToolbarButtons(['attachFiles'])
                 ->maxLength(20000),
+            FileUpload::make('image_path')
+                ->label('Picture')
+                ->image()
+                ->disk('public')
+                ->visibility('public')
+                ->directory('topic-images')
+                ->maxSize(10240)
+                // It is shown small, so the browser makes it smaller before the upload.
+                ->automaticallyResizeImagesMode('contain')
+                ->automaticallyResizeImagesToWidth('800')
+                ->automaticallyResizeImagesToHeight('800')
+                ->automaticallyUpscaleImagesWhenResizing(false)
+                ->helperText('Optional, and best in 16:9 without text. The course page shows the pictures when every topic has one.'),
         ];
     }
 
@@ -125,7 +139,7 @@ class SectionsRelationManager extends RelationManager
             ->link()
             ->authorize('update', $topic)
             ->hidden($this->isReadOnly())
-            ->fillForm($topic->only('title', 'intro'))
+            ->fillForm($topic->only('title', 'intro', 'image_path'))
             ->modalSubmitActionLabel('Save')
             ->schema($this->getTopicFields())
             ->action(fn (array $data) => $topic->update($data));

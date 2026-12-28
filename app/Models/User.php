@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -134,6 +135,31 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Pas
     public function hasCompleted(Course $course): bool
     {
         return $this->enrolments()->whereBelongsTo($course)->where('status', EnrolmentStatus::Completed)->exists();
+    }
+
+    /**
+     * What the course cards show instead of the fee, by course id. Courses the
+     * student can enrol in (again) are left out.
+     *
+     * @param  Collection<int, int>  $courseIds
+     * @return Collection<int, EnrolmentStatus>
+     */
+    public function currentStatuses(Collection $courseIds): Collection
+    {
+        return $this->enrolments()
+            ->whereIn('course_id', $courseIds)
+            ->oldest('id')
+            ->get()
+            ->groupBy('course_id')
+            ->map(function (Collection $enrolments): ?EnrolmentStatus {
+                // The completed one is not always the newest.
+                $enrolment = $enrolments->firstWhere('status', EnrolmentStatus::Completed) ?? $enrolments->last();
+
+                return $enrolment->status === EnrolmentStatus::Completed || $enrolment->hasAccess() || $enrolment->isAwaitingPayment()
+                    ? $enrolment->status
+                    : null;
+            })
+            ->filter();
     }
 
     /**

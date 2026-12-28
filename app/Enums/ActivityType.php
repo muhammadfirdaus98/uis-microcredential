@@ -24,7 +24,7 @@ enum ActivityType: string implements HasColor, HasIcon, HasLabel
     {
         return match ($this) {
             self::Heading => 'Sub-section heading',
-            self::Video => 'Video (YouTube)',
+            self::Video => 'Video',
             self::Pdf => 'Notes (PDF)',
             self::Reading => 'Notes (text)',
             self::Quiz => 'Quiz',

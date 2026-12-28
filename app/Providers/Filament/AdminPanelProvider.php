@@ -39,8 +39,10 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(fn (): View => view('filament.brand'))
             ->favicon(asset('favicon.ico'))
             ->colors([
-                'primary' => Color::Blue,
+                'primary' => Color::hex('#005430'),
             ])
+            // No top bar: the logo, search and account menu are in the sidebar.
+            ->topbar(false)
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->unsavedChangesAlerts()
             ->userMenuItems([

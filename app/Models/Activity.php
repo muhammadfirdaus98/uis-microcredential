@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -19,12 +21,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $description
  * @property string|null $file_path
  * @property string|null $video_url
+ * @property string|null $video_path
  * @property string|null $body
  * @property bool $is_required
  * @property bool $is_visible
  * @property int $sort_order
  */
-#[Fillable(['section_id', 'type', 'title', 'description', 'file_path', 'video_url', 'body', 'is_required', 'is_visible', 'sort_order'])]
+#[Fillable(['section_id', 'type', 'title', 'description', 'file_path', 'video_url', 'video_path', 'body', 'is_required', 'is_visible', 'sort_order'])]
 class Activity extends Model
 {
     /**
@@ -34,6 +37,26 @@ class Activity extends Model
         'is_required' => true,
         'is_visible' => true,
     ];
+
+    /**
+     * Files that no lesson uses any more are deleted, so old videos do not fill
+     * the server.
+     */
+    protected static function booted(): void
+    {
+        static::updated(fn (Activity $activity) => self::deleteFiles(
+            $activity->wasChanged('file_path') ? $activity->getOriginal('file_path') : null,
+            $activity->wasChanged('video_path') ? $activity->getOriginal('video_path') : null,
+        ));
+
+        static::deleted(fn (Activity $activity) => self::deleteFiles($activity->file_path, $activity->video_path));
+    }
+
+    private static function deleteFiles(?string ...$paths): void
+    {
+        // Only after the change is really saved.
+        DB::afterCommit(fn () => Storage::disk('local')->delete(array_filter($paths)));
+    }
 
     /**
      * Get the attributes that should be cast.

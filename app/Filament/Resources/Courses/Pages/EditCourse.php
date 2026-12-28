@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Courses\Pages;
 
 use App\Filament\Concerns\ChangesCourseStatus;
+use App\Filament\Resources\Courses\Actions\HomePageActions;
 use App\Filament\Resources\Courses\CourseResource;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -30,6 +31,7 @@ class EditCourse extends EditRecord
     {
         return [
             ...$this->getCourseStatusActions(),
+            ...HomePageActions::make(),
             DeleteAction::make(),
         ];
     }

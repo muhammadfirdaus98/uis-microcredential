@@ -112,7 +112,7 @@ export default function LearnLayout({
                                                 {lesson.completed && (
                                                     <Check
                                                         aria-label="Done"
-                                                        className="mt-0.5 size-4 shrink-0 text-green-600 dark:text-green-500"
+                                                        className="mt-0.5 size-4 shrink-0 text-success"
                                                     />
                                                 )}
                                             </Link>

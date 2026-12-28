@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * A topic. It holds activities, and headings that group them.
@@ -16,12 +19,35 @@ use Illuminate\Support\Collection;
  * @property int $course_id
  * @property string $title
  * @property string|null $intro
+ * @property string|null $image_path
  * @property string|null $badge_path
  * @property int $sort_order
  */
-#[Fillable(['course_id', 'title', 'intro', 'badge_path', 'sort_order'])]
+#[Fillable(['course_id', 'title', 'intro', 'image_path', 'badge_path', 'sort_order'])]
 class Section extends Model
 {
+    protected static function booted(): void
+    {
+        // One by one, because the database would not delete their files.
+        static::deleting(fn (Section $section) => $section->activities()->get()->each->delete());
+
+        // A picture that is replaced or no longer used is deleted.
+        static::updated(function (Section $section): void {
+            if ($section->wasChanged('image_path')) {
+                self::deleteImage($section->getOriginal('image_path'));
+            }
+        });
+        static::deleted(fn (Section $section) => self::deleteImage($section->image_path));
+    }
+
+    private static function deleteImage(?string $path): void
+    {
+        if ($path !== null) {
+            // Only after the change is really saved.
+            DB::afterCommit(fn () => Storage::disk('public')->delete($path));
+        }
+    }
+
     /**
      * @return BelongsTo<Course, $this>
      */
@@ -73,6 +99,20 @@ class Section extends Model
             ->filter(fn (Activity $activity): bool => $activity->isLesson())
             ->toBase()
             ->values();
+    }
+
+    /**
+     * The introduction, safe to show as HTML. Null when there is no text.
+     */
+    public function introHtml(): ?string
+    {
+        // An empty editor saves <p></p>.
+        return blank(strip_tags((string) $this->intro)) ? null : Str::sanitizeHtml((string) $this->intro);
+    }
+
+    public function imageUrl(): ?string
+    {
+        return $this->image_path === null ? null : asset("storage/{$this->image_path}");
     }
 
     public function badgeUrl(): ?string

@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * The lessons. Every route here is behind EnsureCourseAccess, and a topic or
@@ -25,6 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class LearnController extends Controller
 {
+    private const int VIDEO_PART_BYTES = 4 * 1024 * 1024;
+
     /**
      * Continue with the first lesson that is not finished yet.
      */
@@ -103,6 +106,7 @@ class LearnController extends Controller
                 'completed' => $done->contains($activity->id),
                 'body' => $activity->type === ActivityType::Reading ? $this->clean($activity->body) : null,
                 'youtubeId' => $activity->type === ActivityType::Video ? Activity::youtubeId($activity->video_url) : null,
+                'hasVideoFile' => $activity->type === ActivityType::Video && $activity->video_path !== null,
             ],
             'quiz' => $activity->quiz ? $this->quizProps($this->enrolment($request), $activity->quiz) : null,
             'previousUrl' => $previous ? route('learn.show', [$course, $previous], absolute: false) : null,
@@ -111,21 +115,44 @@ class LearnController extends Controller
     }
 
     /**
-     * Send the PDF. The file is private, so there is no public link to it.
+     * Send the PDF or the video. The files are private, so there is no public
+     * link to them.
      */
-    public function file(Course $course, Activity $activity): StreamedResponse
+    public function file(Request $request, Course $course, Activity $activity): BinaryFileResponse
     {
         $this->position($this->lessons($course), $activity);
 
+        $path = match ($activity->type) {
+            ActivityType::Pdf => $activity->file_path,
+            ActivityType::Video => $activity->video_path,
+            default => null,
+        };
         $disk = Storage::disk('local');
 
-        abort_unless($activity->type === ActivityType::Pdf && $activity->file_path && $disk->exists($activity->file_path), 404);
+        abort_unless($path && $disk->exists($path), 404);
 
-        return $disk->response($activity->file_path, Str::slug($activity->title).'.pdf', [
-            'Content-Type' => 'application/pdf',
+        if ($activity->type === ActivityType::Video) {
+            $this->limitRange($request);
+        }
+
+        return response()->file($disk->path($path), [
+            'Content-Type' => $disk->mimeType($path) ?: 'application/octet-stream',
+            'Content-Disposition' => HeaderUtils::makeDisposition('inline', Str::slug($activity->title).'.'.pathinfo($path, PATHINFO_EXTENSION)),
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /**
+     * A browser asks for "everything from here". Send a small part, and it asks
+     * for the next one when it needs it. Otherwise every student who watches a
+     * video keeps one PHP process busy, and a few of them could block the site.
+     */
+    private function limitRange(Request $request): void
+    {
+        if (preg_match('/^bytes=(\d{1,15})-$/', (string) $request->headers->get('Range'), $matches) === 1) {
+            $request->headers->set('Range', sprintf('bytes=%d-%d', $matches[1], (int) $matches[1] + self::VIDEO_PART_BYTES - 1));
+        }
     }
 
     /**

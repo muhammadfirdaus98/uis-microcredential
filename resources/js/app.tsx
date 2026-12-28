@@ -4,20 +4,29 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import CourseLayout from '@/layouts/course-layout';
+import HomeLayout from '@/layouts/home-layout';
 import PublicLayout from '@/layouts/public-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import type { Auth } from '@/types';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => {
+    layout: (name, page) => {
         switch (true) {
             case name.startsWith('learn/'):
                 return null;
+            case name === 'courses/index':
+                return HomeLayout;
             case name === 'verify':
-            case name.startsWith('courses/'):
                 return PublicLayout;
+            case name.startsWith('courses/'):
+                // Students keep their sidebar. Visitors have no sidebar.
+                return (page.props.auth as Auth).user
+                    ? [AppLayout, CourseLayout]
+                    : PublicLayout;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):

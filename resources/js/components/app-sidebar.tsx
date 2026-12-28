@@ -13,8 +13,9 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard, home } from '@/routes';
+import { dashboard } from '@/routes';
 import { index as certificates } from '@/routes/certificates';
+import { index as courses } from '@/routes/courses';
 import { dashboard as adminPanel } from '@/routes/filament/admin/pages';
 import type { NavItem } from '@/types';
 
@@ -31,7 +32,7 @@ const mainNavItems: NavItem[] = [
     },
     {
         title: 'Browse courses',
-        href: home(),
+        href: courses(),
         icon: Search,
     },
 ];

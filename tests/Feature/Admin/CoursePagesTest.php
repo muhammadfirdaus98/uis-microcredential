@@ -5,6 +5,7 @@ use App\Enums\UserRole;
 use App\Filament\Resources\Courses\Pages\CreateCourse;
 use App\Filament\Resources\Courses\Pages\EditCourse;
 use App\Filament\Resources\Courses\Pages\ListCourses;
+use App\Filament\Resources\Courses\Pages\ViewCourse;
 use App\Filament\Resources\Courses\RelationManagers\ActivitiesRelationManager;
 use App\Filament\Resources\Courses\RelationManagers\OutcomesRelationManager;
 use App\Filament\Resources\Courses\RelationManagers\SectionsRelationManager;
@@ -454,6 +455,53 @@ test('only youtube links and pdf slides are accepted', function () {
         ->assertHasActionErrors(['file_path']);
 });
 
+test('a video can be uploaded instead of a youtube link, and old files are deleted', function () {
+    $disk = Storage::fake('local');
+    $section = $this->course->sections()->create(['title' => 'Module 1']);
+    $this->actingAs($this->lecturer);
+    $list = fn () => Livewire::test(ActivitiesRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditCourse::class]);
+    $video = fn (string $name, int $kb = 50_000, string $type = 'video/mp4') => UploadedFile::fake()->create($name, $kb, $type);
+    $upload = fn (UploadedFile $file) => $list()->callAction(TestAction::make('create')->table(), [
+        'type' => 'video', 'title' => 'Video', 'video_source' => 'upload', 'video_path' => $file,
+    ]);
+
+    $upload($video('a.avi', type: 'video/x-msvideo'))->assertHasActionErrors(['video_path']);
+    $upload($video('a.mp4'))->assertHasNoActionErrors();
+
+    $activity = $section->activities()->sole();
+    $first = $activity->video_path;
+    expect($activity->video_url)->toBeNull();
+    $disk->assertExists($first);
+
+    // Saving without a change keeps the file.
+    $list()->callAction(TestAction::make('edit')->table($activity), ['title' => 'New'])->assertHasNoActionErrors();
+    expect($activity->fresh()->video_path)->toBe($first);
+    $disk->assertExists($first);
+
+    $list()->callAction(TestAction::make('edit')->table($activity), ['video_source' => 'youtube', 'video_url' => 'https://youtu.be/dQw4w9WgXcQ'])->assertHasNoActionErrors();
+    expect($activity->fresh()->only('video_path', 'video_url'))->toBe(['video_path' => null, 'video_url' => 'https://youtu.be/dQw4w9WgXcQ']);
+    $disk->assertMissing($first);
+
+    // Deleting the whole course deletes the files too.
+    $disk->put('videos/b.mp4', 'video');
+    $activity->fresh()->update(['video_url' => null, 'video_path' => 'videos/b.mp4']);
+    $this->course->delete();
+    $disk->assertMissing('videos/b.mp4');
+});
+
+test('uploads can be 10 MB for a cover and 1 GB for a video', function () {
+    expect(config('livewire.temporary_file_upload.rules'))->toContain('max:1048576');
+
+    Storage::fake('public');
+    $this->actingAs($this->admin);
+    $cover = fn (int $kb) => Livewire::test(EditCourse::class, ['record' => $this->course->getRouteKey()])
+        ->fillForm(['cover_image' => UploadedFile::fake()->image('cover.jpg')->size($kb)])
+        ->call('save');
+
+    $cover(10_240)->assertHasNoFormErrors();
+    $cover(10_241)->assertHasFormErrors(['cover_image']);
+});
+
 test('activities with student records cannot be deleted', function () {
     $quiz = completeCourse($this->course);
     $activity = $quiz->activity;
@@ -540,4 +588,52 @@ test('an admin can change a role, but not their own', function () {
         ->assertActionHidden(TestAction::make('edit')->table($this->admin));
 
     expect($student->fresh()->role)->toBe(UserRole::Lecturer);
+});
+
+test('a topic can have a picture, and an old picture is deleted', function () {
+    $disk = Storage::fake('public');
+    $this->actingAs($this->lecturer);
+    contentTab($this->course)
+        ->callAction(topicAction('addTopic'), ['title' => 'Topic 1', 'image_path' => UploadedFile::fake()->image('a.jpg')])
+        ->assertHasNoActionErrors();
+
+    $topic = $this->course->sections()->sole();
+    $first = $topic->image_path;
+    $disk->assertExists($first);
+
+    // Saving without a change keeps the picture.
+    contentTab($this->course)->callAction(topicAction("editTopic{$topic->id}", $topic), ['title' => 'New'])->assertHasNoActionErrors();
+    expect($topic->fresh()->only('title', 'image_path'))->toBe(['title' => 'New', 'image_path' => $first]);
+    $disk->assertExists($first);
+
+    $disk->put('topic-images/b.jpg', 'image');
+    $topic->fresh()->update(['image_path' => 'topic-images/b.jpg']);
+    $disk->assertMissing($first);
+
+    $topic->fresh()->delete();
+    $disk->assertMissing('topic-images/b.jpg');
+});
+
+// ---------------------------------------------------------------- home page
+
+test('the admin chooses the large course of the home page', function () {
+    $this->actingAs($this->admin);
+    $edit = fn () => Livewire::test(EditCourse::class, ['record' => $this->course->getRouteKey()]);
+
+    // Only a published course can be chosen.
+    $edit()->assertActionHidden('feature')->assertActionHidden('unfeature');
+
+    $this->course->forceFill(['status' => 'published'])->save();
+    $edit()->callAction('feature')->assertHasNoActionErrors();
+    expect($this->course->fresh()->isFeatured())->toBeTrue();
+
+    $edit()->assertActionHidden('feature')->callAction('unfeature');
+    expect($this->course->fresh()->isFeatured())->toBeFalse();
+});
+
+test('a lecturer cannot choose the large course', function () {
+    $this->course->forceFill(['status' => 'published'])->save();
+
+    $this->actingAs($this->lecturer);
+    Livewire::test(ViewCourse::class, ['record' => $this->course->getRouteKey()])->assertActionHidden('feature');
 });

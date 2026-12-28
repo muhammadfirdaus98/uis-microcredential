@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { formatFee, formatWeeks } from '@/lib/format';
-import { show } from '@/routes/courses';
+import { enrol, index as courses, show } from '@/routes/courses';
 import { store } from '@/routes/courses/enrol';
 import { edit as editProfile } from '@/routes/profile';
 import type { CertificateNameInfo, CourseCard } from '@/types';
@@ -121,6 +121,14 @@ export default function Enrol({
         </div>
     );
 }
+
+Enrol.layout = ({ course }: Props) => ({
+    breadcrumbs: [
+        { title: 'Browse courses', href: courses() },
+        { title: course.title, href: show(course.slug) },
+        { title: 'Enrol', href: enrol(course.slug) },
+    ],
+});
 
 function Confirmation({
     name,

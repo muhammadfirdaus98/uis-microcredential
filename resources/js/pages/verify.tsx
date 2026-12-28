@@ -67,7 +67,7 @@ function Result({ certificate }: { certificate: Certificate | null }) {
             className={cn(
                 'mt-8 rounded-xl border p-6',
                 isValid
-                    ? 'border-green-600/40 bg-green-50 dark:bg-green-950/30'
+                    ? 'border-success/40 bg-success-subtle'
                     : 'border-destructive/40 bg-destructive/5',
             )}
         >
@@ -75,9 +75,7 @@ function Result({ certificate }: { certificate: Certificate | null }) {
                 <Icon
                     className={cn(
                         'size-6 shrink-0',
-                        isValid
-                            ? 'text-green-600 dark:text-green-500'
-                            : 'text-destructive dark:text-red-400',
+                        isValid ? 'text-success' : 'text-error',
                     )}
                 />
                 {title(certificate)}

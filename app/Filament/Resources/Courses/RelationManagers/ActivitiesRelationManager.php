@@ -15,6 +15,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -44,12 +45,16 @@ class ActivitiesRelationManager extends RelationManager
 
     protected static string $relationship = 'activities';
 
+    /** 1 GB. PHP and the web server must allow this too, see config/livewire.php. */
+    private const int MAX_VIDEO_KB = 1024 * 1024;
+
     // The topic card is already loaded, so do not show a second loading step.
     protected static bool $isLazy = false;
 
     public function form(Schema $schema): Schema
     {
         $is = fn (ActivityType ...$types) => fn (Get $get): bool => in_array($get('type'), $types, true);
+        $isVideoFrom = fn (string $source) => fn (Get $get): bool => $get('type') === ActivityType::Video && $get('video_source') === $source;
 
         return $schema
             ->columns(1)
@@ -79,6 +84,34 @@ class ActivitiesRelationManager extends RelationManager
                     ->required()
                     ->visible($is(ActivityType::Pdf)),
 
+                // Not saved. The lesson has either a link or a file, see onlyOneVideo().
+                Radio::make('video_source')
+                    ->label('Where is the video?')
+                    ->options(['youtube' => 'On YouTube', 'upload' => 'Upload a file'])
+                    ->descriptions([
+                        'youtube' => 'Best for most videos. YouTube adjusts the quality to the internet speed of each student.',
+                        'upload' => 'Stored on our server. Everyone gets the same quality, so slow internet has to wait longer.',
+                    ])
+                    ->default('youtube')
+                    ->afterStateHydrated(fn (Radio $component, ?Activity $record) => $component->state($record?->video_path === null ? 'youtube' : 'upload'))
+                    ->live()
+                    ->required()
+                    ->dehydrated(false)
+                    ->visible($is(ActivityType::Video)),
+
+                FileUpload::make('video_path')
+                    ->label('Video file')
+                    ->disk('local') // private: only enrolled students may open it
+                    ->directory('videos')
+                    ->acceptedFileTypes(['video/mp4', 'video/webm'])
+                    ->maxSize(self::MAX_VIDEO_KB)
+                    ->moveFiles() // copying 1 GB would be slow
+                    ->previewable(false) // a preview downloads the whole video again
+                    ->downloadable()
+                    ->helperText('MP4 (H.264) or WebM, up to 1 GB. Keep this window open until the upload is finished.')
+                    ->required()
+                    ->visible($isVideoFrom('upload')),
+
                 TextInput::make('video_url')
                     ->label('YouTube link')
                     ->url()
@@ -91,7 +124,7 @@ class ActivitiesRelationManager extends RelationManager
                     ->helperText('Set the video to Unlisted on YouTube. A podcast can be added the same way.')
                     ->maxLength(255)
                     ->required()
-                    ->visible($is(ActivityType::Video)),
+                    ->visible($isVideoFrom('youtube')),
 
                 RichEditor::make('body')
                     ->label('Text')
@@ -145,7 +178,7 @@ class ActivitiesRelationManager extends RelationManager
                     ->icon(Heroicon::OutlinedPlus)
                     ->link()
                     ->mutateDataUsing(fn (array $data): array => [
-                        ...$data,
+                        ...self::onlyOneVideo($data),
                         'is_required' => $data['is_required'] ?? false, // headings have no such switch
                         'sort_order' => $this->getOwnerRecord()->activities()->max('sort_order') + 1,
                     ])
@@ -162,7 +195,7 @@ class ActivitiesRelationManager extends RelationManager
                     ->visible(fn (Activity $record): bool => $record->quiz !== null)
                     ->url(fn (Activity $record): string => $this->getQuizUrl($record)),
                 ViewAction::make()->visible(fn (): bool => $this->isReadOnly()),
-                EditAction::make(),
+                EditAction::make()->mutateDataUsing(fn (array $data): array => self::onlyOneVideo($data)),
                 ActionGroup::make([
                     Action::make('toggleVisibility')
                         ->label(fn (Activity $record): string => $record->is_visible ? 'Hide from students' : 'Show to students')
@@ -174,6 +207,18 @@ class ActivitiesRelationManager extends RelationManager
                     DeleteAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Hidden fields are not in the data, so this clears the link when a file
+     * was uploaded, and the file when a link was pasted.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function onlyOneVideo(array $data): array
+    {
+        return [...$data, 'video_url' => $data['video_url'] ?? null, 'video_path' => $data['video_path'] ?? null];
     }
 
     private function getQuizUrl(Activity $activity): string

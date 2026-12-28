@@ -15,6 +15,7 @@ type OpenLesson = Lesson & {
     isRequired: boolean;
     body: string | null;
     youtubeId: string | null;
+    hasVideoFile: boolean;
 };
 
 type Props = LearnProps & {
@@ -83,6 +84,21 @@ function LessonContent({
             return <RichText html={lesson.body ?? ''} />;
 
         case 'video':
+            if (lesson.hasVideoFile) {
+                return (
+                    <video
+                        key={lesson.id}
+                        src={file.url({ course: slug, activity: lesson.id })}
+                        title={lesson.title}
+                        controls
+                        controlsList="nodownload"
+                        playsInline
+                        preload="metadata"
+                        className="aspect-video w-full rounded-xl border bg-black"
+                    />
+                );
+            }
+
             if (!lesson.youtubeId) {
                 return <Notice>This video is not available right now.</Notice>;
             }

@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
+import { PublicFooter } from '@/components/public-footer';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,18 +10,22 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
-import { index as verify } from '@/routes/verify';
+import { index as courses } from '@/routes/courses';
 
 /**
  * For the pages that anyone can open, logged in or not.
  */
 export default function PublicLayout({
     children,
+    fullWidth = false,
 }: {
     children: React.ReactNode;
+    /** For pages that set the width of each section themselves. */
+    fullWidth?: boolean;
 }) {
-    const { auth, name } = usePage().props;
+    const { auth } = usePage().props;
     const getInitials = useInitials();
 
     return (
@@ -32,6 +37,13 @@ export default function PublicLayout({
                     </Link>
 
                     <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                            variant="ghost"
+                            className="max-sm:hidden"
+                            asChild
+                        >
+                            <Link href={courses()}>Browse courses</Link>
+                        </Button>
                         {auth.user ? (
                             <>
                                 <Button variant="ghost" asChild>
@@ -76,21 +88,17 @@ export default function PublicLayout({
                 </div>
             </header>
 
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+            <main
+                className={cn(
+                    'flex-1',
+                    !fullWidth &&
+                        'mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12',
+                )}
+            >
                 {children}
             </main>
 
-            <footer className="border-t">
-                <div className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-4 px-4 py-6 text-sm text-muted-foreground sm:px-6">
-                    <p>{name}</p>
-                    <Link
-                        href={verify()}
-                        className="underline-offset-4 hover:underline"
-                    >
-                        Check a certificate
-                    </Link>
-                </div>
-            </footer>
+            <PublicFooter />
         </div>
     );
 }

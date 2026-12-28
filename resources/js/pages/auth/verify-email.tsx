@@ -20,7 +20,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
             {status === 'verification-link-sent' && (
                 <p
                     role="status"
-                    className="text-center text-sm font-medium text-green-600 dark:text-green-500"
+                    className="text-center text-sm font-medium text-success"
                 >
                     We sent a new link.
                 </p>

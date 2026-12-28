@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Courses\Pages;
 
 use App\Filament\Concerns\ChangesCourseStatus;
+use App\Filament\Resources\Courses\Actions\HomePageActions;
 use App\Filament\Resources\Courses\CourseResource;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -27,6 +28,7 @@ class ViewCourse extends ViewRecord
     {
         return [
             ...$this->getCourseStatusActions(),
+            ...HomePageActions::make(),
             EditAction::make(),
         ];
     }

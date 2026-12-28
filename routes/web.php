@@ -14,7 +14,8 @@ use App\Http\Controllers\VerifyCertificateController;
 use App\Http\Middleware\EnsureCourseAccess;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [CourseController::class, 'index'])->name('home');
+Route::get('/', [CourseController::class, 'home'])->name('home');
+Route::get('courses', [CourseController::class, 'index'])->name('courses.index');
 Route::get('courses/{course:slug}', [CourseController::class, 'show'])->name('courses.show');
 
 Route::middleware('throttle:30,1')->group(function () {
